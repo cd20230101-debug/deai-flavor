@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>去 AI 味 · 纯本地引擎</title>
+<meta name="description" content="去 AI 味：纯浏览器本地规则引擎。不用登录、不用会员、不扣积分、不限字数、不联网，文本不上传。">
+<style>
+  :root{
+    --bg:#faf8f4; --card:#fff; --ink:#1f1b16; --muted:#6f655a; --line:#e7e0d4;
+    --accent:#2f8f5b; --accent-soft:#e6f4ec; --warn:#b4762a; --warn-soft:#fcf2e2;
+    --del:#a25e57; --ins:#2f7a4f; --ins-bg:#e6f6ec; --del-bg:#fbeae8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px;
+         background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  h1{margin:0;font-size:16px}
+  h1 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:8px}
+  .spacer{flex:1}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;
+         border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);
+         font-size:11px;font-weight:600}
+  button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);
+         background:var(--card);color:var(--ink);padding:7px 13px;transition:.15s}
+  button:hover{border-color:#cfc6b8}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:#287a4d}
+  button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:5px 7px}
+  main{padding:16px 22px 40px;max-width:1560px;margin:0 auto}
+  .bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:var(--card);
+       border:1px solid var(--line);border-radius:13px;padding:12px 16px;margin-bottom:14px}
+  .group{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .group>label{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .chip{padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:var(--card);
+        font-size:12.5px;color:var(--muted)}
+  .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  input[type=range]{width:150px;accent-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .pane{background:var(--card);border:1px solid var(--line);border-radius:13px;display:flex;
+        flex-direction:column;overflow:hidden;min-height:430px}
+  .pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+             padding:10px 13px;border-bottom:1px solid var(--line);background:#fdfbf7}
+  .pane-head h2{margin:0;font-size:12.5px;font-weight:600}
+  .pane-body{flex:1;position:relative;display:flex;min-height:0}
+  textarea,.out{width:100%;height:100%;border:0;outline:0;padding:13px 15px;resize:none;
+                font:inherit;line-height:1.85;background:transparent;color:var(--ink)}
+  .out{overflow:auto;white-space:pre-wrap;word-break:break-word;height:auto;min-height:100%}
+  textarea::placeholder{color:#b7ab9c}
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;
+        padding:7px 13px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);
+        background:#fdfbf7}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:13px;align-items:center}
+  del{background:var(--del-bg);color:var(--del);text-decoration:line-through;border-radius:3px;padding:0 1px}
+  ins{background:var(--ins-bg);color:var(--ins);text-decoration:none;border-radius:3px;padding:0 1px}
+  .note{background:var(--warn-soft);border:1px solid #efdcba;color:#835912;border-radius:11px;
+        padding:9px 13px;font-size:12.5px;margin-bottom:13px;line-height:1.65}
+  .score-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;
+               margin-bottom:13px}
+  .sc{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 13px}
+  .sc .lab{font-size:11px;color:var(--muted);letter-spacing:.4px}
+  .sc .val{font-size:20px;font-weight:700;line-height:1.3}
+  .sc .sub{font-size:11px;color:var(--muted)}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;
+           border:1px solid var(--line);border-radius:11px;background:var(--card);
+           padding:11px 13px;margin-bottom:13px;font-size:12px}
+  .metrics div{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
+  .metrics b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .flags{border:1px solid var(--line);border-radius:11px;background:var(--card);padding:11px 13px;
+         margin-bottom:13px;font-size:12.5px}
+  .flags p{margin:4px 0;color:#7a5a1e}
+  .flags p.ok{color:var(--accent)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(18px);
+         background:#221c15;color:#fff;padding:8px 17px;border-radius:9px;font-size:12.5px;
+         opacity:0;pointer-events:none;transition:.25s;z-index:99}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .status{font-size:12px;color:var(--muted);margin-left:auto}
+  footer{padding:18px 22px 30px;text-align:center;font-size:12px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>去 AI 味<small>纯本地引擎 · 文本不上传</small></h1>
+  <span class="badge">100% OFFLINE</span>
+  <span class="spacer"></span>
+  <span class="status" id="status"></span>
+</header>
+
+<main>
+  <div class="note">
+    <b>不用登录、不用会员、不扣积分、不限字数、不联网。</b>
+    全部规则跑在你的浏览器里，文本一个字节都不离开这台设备。清套话 → 词汇口语化 → 成语白话 →
+    去范畴化 → 句长抖动。段落数、句序、事实数字一律不动。分数是本地自算的「人味指数」，不是朱雀等外部检测器的结论。
+  </div>
+
+  <div class="bar">
+    <div class="group">
+      <label>强度</label>
+      <input type="range" id="depth" min="1" max="10" step="1" value="6">
+      <span class="chip on" id="depthVal">6 · 常规</span>
+    </div>
+    <div class="group"><label>文体</label><div id="modes" style="display:flex;gap:7px"></div></div>
+    <div class="group">
+      <label>两遍</label>
+      <button class="chip" id="twoPass">关</button>
+      <span style="font-size:11.5px;color:var(--muted)">原著底子差时开</span>
+    </div>
+    <div class="group">
+      <label>句长抖动</label>
+      <button class="chip on" id="splitLong">拆长句</button>
+      <button class="chip on" id="mergeShort">并短句</button>
+    </div>
+  </div>
+
+  <div class="score-strip" id="scoreStrip"></div>
+
+  <div class="grid">
+    <section class="pane">
+      <div class="pane-head">
+        <h2>原文</h2>
+        <div>
+          <button class="ghost" id="btnPaste">粘贴</button>
+          <button class="ghost" id="btnFile">读文件</button>
+          <button class="ghost" id="btnClear">清空</button>
+          <input type="file" id="file" accept=".txt,.md" hidden>
+        </div>
+      </div>
+      <div class="pane-body"><textarea id="src" placeholder="粘贴要处理的文本…（文本只在本地处理）"></textarea></div>
+      <div class="foot"><span id="srcCount">0 字</span><span id="srcInfo"></span></div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <h2>改写后</h2>
+        <div>
+          <button class="ghost" id="btnView">纯文本</button>
+          <button class="ghost" id="btnCopy">复制</button>
+          <button class="ghost" id="btnDl">下载</button>
+        </div>
+      </div>
+      <div class="pane-body">
+        <div class="out" id="out" style="display:none"></div>
+        <textarea id="outEdit" placeholder="结果会出现在这里，可手动再改…"></textarea>
+      </div>
+      <div class="foot"><span id="outCount">0 字</span><span id="outInfo"></span></div>
+    </section>
+  </div>
+
+  <div class="metrics" id="metrics" style="display:none"></div>
+  <div class="flags" id="flags" style="display:none"></div>
+
+  <div class="actions">
+    <button class="primary" id="btnRun">开始改写</button>
+    <button id="btnDetect">只测分</button>
+  </div>
+</main>
+
+<footer>
+  引擎完全开源，纯前端 · <a href="https://github.com/cd20230101-debug/deai-flavor" target="_blank" rel="noreferrer">查看源码</a>
+  ｜ 规则 8 类 · 打分 8 维 · 零依赖
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="./engine.js"></script>
+<script src="./detect.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (s) { return document.querySelector(s); };
+  var state = {
+    depth: 6, mode: "article", twoPass: false,
+    splitLong: true, mergeShort: true,
+    result: "", compare: true, running: false
+  };
+
+  function toast(msg) {
+    var t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(t._t);
+    t._t = setTimeout(function () { t.classList.remove("on"); }, 1700);
+  }
+  function status(msg) { $("#status").textContent = msg || ""; }
+
+  /* ---------------- 控件 ---------------- */
+  var MODES = [["article", "自媒体文章"], ["novel", "小说"], ["script", "剧本"]];
+  MODES.forEach(function (pair) {
+    var k = pair[0], label = pair[1];
+    var b = document.createElement("button");
+    b.className = "chip" + (k === state.mode ? " on" : "");
+    b.textContent = label;
+    b.dataset.mode = k;
+    b.onclick = function () {
+      state.mode = k;
+      Array.prototype.forEach.call(document.querySelectorAll("#modes .chip"), function (x) {
+        x.classList.toggle("on", x.dataset.mode === k);
+      });
+    };
+    $("#modes").appendChild(b);
+  });
+
+  function depthLabel(d) { return d <= 3 ? "轻改" : (d <= 6 ? "常规" : "狠改"); }
+  $("#depth").oninput = function (e) {
+    state.depth = +e.target.value;
+    $("#depthVal").textContent = state.depth + " · " + depthLabel(state.depth);
+    scheduleDetect();
+  };
+  $("#twoPass").onclick = function () {
+    state.twoPass = !state.twoPass;
+    $("#twoPass").classList.toggle("on", state.twoPass);
+    $("#twoPass").textContent = state.twoPass ? "开" : "关";
+  };
+  $("#splitLong").onclick = function () {
+    state.splitLong = !state.splitLong;
+    $("#splitLong").classList.toggle("on", state.splitLong);
+  };
+  $("#mergeShort").onclick = function () {
+    state.mergeShort = !state.mergeShort;
+    $("#mergeShort").classList.toggle("on", state.mergeShort);
+  };
+
+  /* ---------------- 字数 ---------------- */
+  function syncCount() {
+    var n = $("#src").value.length;
+    $("#srcCount").textContent = n.toLocaleString() + " 字";
+    $("#btnRun").disabled = state.running || n === 0;
+    $("#btnDetect").disabled = state.running || n === 0;
+  }
+  $("#src").oninput = function () { syncCount(); scheduleDetect(); };
+
+  var detectTimer = null;
+  function scheduleDetect() {
+    clearTimeout(detectTimer);
+    detectTimer = setTimeout(function () {
+      var t = $("#src").value.trim();
+      if (!t) {
+        $("#scoreStrip").innerHTML = "";
+        $("#flags").style.display = "none";
+        $("#metrics").style.display = "none";
+        return;
+      }
+      try { renderDetect(window.DeaiDetect.analyze(t), null); } catch (e) { /* 忽略即时测分异常 */ }
+    }, 420);
+  }
+
+  /* ---------------- 分数渲染 ---------------- */
+  function scoreColor(v) { return v >= 85 ? "#2f8f5b" : (v >= 60 ? "#b4762a" : "#a25e57"); }
+
+  function renderDetect(before, after) {
+    if (!before) return;
+    var html = '<div class="sc"><div class="lab">原文人味指数</div>' +
+      '<div class="val" style="color:' + scoreColor(before.score) + '">' + before.score + "</div>" +
+      '<div class="sub">' + before.sents + " 句 · " + before.chars + " 字</div></div>";
+
+    if (after) {
+      var d = after.score - before.score;
+      html += '<div class="sc"><div class="lab">改后人味指数</div>' +
+        '<div class="val" style="color:' + scoreColor(after.score) + '">' + after.score + "</div>" +
+        '<div class="sub">' + (d >= 0 ? "↑ +" + d.toFixed(1) : "↓ " + d.toFixed(1)) + "</div></div>";
+      html += '<div class="sc"><div class="lab">平均句长</div>' +
+        '<div class="val">' + after.avg_len + "</div>" +
+        '<div class="sub">原 ' + before.avg_len + " 字/句</div></div>";
+    }
+    $("#scoreStrip").innerHTML = html;
+
+    var cur = after || before;
+    var keys = ["套话/千字", "抽象名词/千字", "四字格/千字", "AI句式权重",
+                "句长变异系数", "口语标记/千字"];
+    var box = $("#metrics");
+    box.style.display = "grid";
+    box.innerHTML = keys.map(function (k) {
+      var nv = cur.metrics[k];
+      var ov = before.metrics[k];
+      var diff = after ? nv - ov : 0;
+      var color = "inherit";
+      if (after) {
+        var good = k === "口语标记/千字" ? diff >= 0 : diff <= 0;
+        color = good ? "#2f8f5b" : "#a25e57";
+      }
+      var tail = after
+        ? ' <small style="color:#9b9184">(' + (diff > 0 ? "+" : "") + diff.toFixed(2) + ")</small>"
+        : "";
+      return "<div><span>" + k + "</span><b style=\"color:" + color + "\">" + nv + tail + "</b></div>";
+    }).join("");
+
+    var flags = cur.flags;
+    var fb = $("#flags");
+    fb.style.display = "block";
+    fb.innerHTML = flags.length
+      ? flags.map(function (f) { return "<p>· " + f + "</p>"; }).join("")
+      : '<p class="ok">· 没抓到明显的 AI 特征</p>';
+  }
+
+  /* ---------------- 结果与 diff ---------------- */
+  function setResult(text) {
+    state.result = text || "";
+    $("#outEdit").value = state.result;
+    $("#outCount").textContent = state.result.length.toLocaleString() + " 字";
+    renderOut();
+  }
+
+  function splitSents(t) {
+    var out = [], cur = "";
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      cur += ch;
+      if ("。！？；…!?;".indexOf(ch) !== -1) { out.push(cur); cur = ""; }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  function lcsDiff(a, b) {
+    var n = a.length, m = b.length;
+    if (n === 0) return [{ o: "ins", t: b }];
+    if (m === 0) return [{ o: "del", t: a }];
+    if (n * m > 360000) return [{ o: "del", t: a }, { o: "ins", t: b }];
+
+    var dp = [];
+    for (var i = 0; i <= n; i++) dp.push(new Uint32Array(m + 1));
+    for (var x = n - 1; x >= 0; x--) {
+      for (var y = m - 1; y >= 0; y--) {
+        dp[x][y] = a[x] === b[y] ? dp[x + 1][y + 1] + 1 : Math.max(dp[x + 1][y], dp[x][y + 1]);
+      }
+    }
+    var segs = [], ci = 0, cj = 0, cur = "", mode = null;
+    function push(k, ch) {
+      if (mode !== k) { if (cur) segs.push({ o: mode, t: cur }); cur = ""; mode = k; }
+      cur += ch;
+    }
+    while (ci < n && cj < m) {
+      if (a[ci] === b[cj]) { push("eq", b[cj]); ci++; cj++; }
+      else if (dp[ci + 1][cj] >= dp[ci][cj + 1]) { push("del", a[ci]); ci++; }
+      else { push("ins", b[cj]); cj++; }
+    }
+    while (ci < n) { push("del", a[ci]); ci++; }
+    while (cj < m) { push("ins", b[cj]); cj++; }
+    if (cur) segs.push({ o: mode, t: cur });
+    return segs;
+  }
+
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function diffHtml(src, out) {
+    var html = [];
+
+    function emit(segs) {
+      segs.forEach(function (s) {
+        if (s.o === "eq") html.push(esc(s.t));
+        else if (s.o === "del") html.push("<del>" + esc(s.t) + "</del>");
+        else html.push("<ins>" + esc(s.t) + "</ins>");
+      });
+    }
+
+    // 单句对单句：同位置句做字符级 diff；两边句数不等则整段字符级 diff
+    function diffParagraph(pa, pb) {
+      var A = splitSents(pa), B = splitSents(pb);
+      if (A.length === B.length && A.length > 0) {
+        for (var k = 0; k < A.length; k++) emit(lcsDiff(A[k], B[k]));
+      } else {
+        emit(lcsDiff(pa, pb));
+      }
+    }
+
+    // 引擎保证段落数不变；按段对齐后段内再对齐，避免长文触发全局 LCS 上限
+    var PA = src.split("\n"), PB = out.split("\n");
+    if (PA.length === PB.length) {
+      for (var i = 0; i < PA.length; i++) {
+        if (i) html.push("\n");
+        if (PA[i] === PB[i]) emit([{ o: "eq", t: PA[i] }]);
+        else diffParagraph(PA[i], PB[i]);
+      }
+      return html.join("");
+    }
+
+    // 段落数不一致（用户手工改过）：句子数对齐则逐句，否则整篇字符级
+    var A2 = splitSents(src), B2 = splitSents(out);
+    if (A2.length === B2.length && A2.length > 0) {
+      for (var j = 0; j < A2.length; j++) emit(lcsDiff(A2[j], B2[j]));
+    } else {
+      emit(lcsDiff(src, out));
+    }
+    return html.join("");
+  }
+
+  function renderOut() {
+    var box = $("#out");
+    if (!state.compare) {
+      box.style.display = "none";
+      $("#outEdit").style.display = "block";
+      $("#btnView").textContent = "对比视图";
+      return;
+    }
+    box.style.display = "block";
+    $("#outEdit").style.display = "none";
+    $("#btnView").textContent = "纯文本";
+    var src = $("#src").value;
+    if (state.result && src && state.result !== src) box.innerHTML = diffHtml(src, state.result);
+    else box.textContent = state.result;
+  }
+
+  $("#btnView").onclick = function () {
+    state.compare = !state.compare;
+    if (!state.compare) $("#outEdit").value = state.result;
+    renderOut();
+  };
+  $("#outEdit").oninput = function (e) {
+    state.result = e.target.value;
+    $("#outCount").textContent = state.result.length.toLocaleString() + " 字";
+  };
+  $("#btnCopy").onclick = function () {
+    if (!state.result) return toast("还没有结果");
+    navigator.clipboard.writeText(state.result)
+      .then(function () { toast("已复制"); })
+      .catch(function () { toast("复制失败，请手动选择"); });
+  };
+  $("#btnDl").onclick = function () {
+    if (!state.result) return toast("还没有结果");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([state.result], { type: "text/plain;charset=utf-8" }));
+    a.download = "去AI味.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $("#btnClear").onclick = function () {
+    $("#src").value = ""; setResult(""); syncCount();
+    $("#scoreStrip").innerHTML = "";
+    $("#metrics").style.display = "none";
+    $("#flags").style.display = "none";
+  };
+  $("#btnPaste").onclick = function () {
+    navigator.clipboard.readText().then(function (t) {
+      $("#src").value = t; syncCount(); scheduleDetect();
+      toast("已粘贴 " + t.length + " 字");
+    }).catch(function () { toast("浏览器拒绝读剪贴板，请手动粘贴"); });
+  };
+  $("#btnFile").onclick = function () { $("#file").click(); };
+  $("#file").onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      $("#src").value = String(rd.result || "");
+      syncCount(); scheduleDetect();
+      toast("已读入 " + f.name);
+    };
+    rd.readAsText(f, "utf-8");
+    e.target.value = "";
+  };
+
+  /* ---------------- 跑引擎（本地，同步计算） ---------------- */
+  $("#btnRun").onclick = function () {
+    var content = $("#src").value;
+    if (!content.trim()) return toast("先输入原文");
+    if (state.running) return;
+
+    state.running = true;
+    $("#btnRun").disabled = true;
+    $("#btnDetect").disabled = true;
+    status("本地引擎运行中…");
+
+    // 让浏览器先画出「运行中」，再跑同步计算
+    setTimeout(function () {
+      var t0 = performance.now();
+      try {
+        var opts = {
+          depth: state.depth, mode: state.mode,
+          splitLong: state.splitLong, mergeShort: state.mergeShort
+        };
+        var R = window.DeaiRules;
+        var res = R.rewrite(content, opts);
+        if (state.twoPass) {
+          var second = R.rewrite(res.output, opts);
+          second.stats.twoPassIn = content.length;
+          res = second;
+        }
+        setResult(res.output);
+
+        var before = window.DeaiDetect.analyze(content);
+        var after = window.DeaiDetect.analyze(res.output);
+        renderDetect(before, after);
+
+        var st = res.stats;
+        $("#outInfo").textContent = st.changed + "/" + st.sentences + " 句改动 · ×" + st.ratio;
+        status("完成，用时 " + Math.round(performance.now() - t0) + " ms");
+        if (state.twoPass) toast("两遍模式：已跑两次");
+      } catch (err) {
+        status("");
+        toast("失败：" + err.message);
+      } finally {
+        state.running = false;
+        syncCount();
+      }
+    }, 20);
+  };
+
+  $("#btnDetect").onclick = function () {
+    var content = $("#src").value.trim();
+    if (!content) return toast("先输入原文");
+    try {
+      var d = window.DeaiDetect.analyze(content);
+      renderDetect(d, null);
+      toast("人味指数 " + d.score);
+    } catch (e) { toast("失败：" + e.message); }
+  };
+
+  /* ---------------- 启动 ---------------- */
+  syncCount();
+  setResult("");
+  try {
+    var total = 0;
+    var T = window.DeaiRules.TABLES;
+    Object.keys(T).forEach(function (k) { total += T[k].length; });
+    $("#srcInfo").textContent = "本地规则 " + total + " 条";
+  } catch (e) { /* 忽略 */ }
+})();
+</script>
+</body>
+</html>
